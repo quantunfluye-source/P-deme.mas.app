@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="wa-number" content="521234567890">
+  <link rel="manifest" href="/manifest.json">
+  <title>🍽️ El Sabor — Menú</title>
+  <style>
+    :root{--accent:#f97316;--green:#16a34a;--bg:#fff;--muted:#666}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial;background:var(--bg);color:#111}
+    .app{max-width:900px;margin:0 auto;padding:16px}
+    header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+    .logo{font-size:1.2rem}
+    .subtitle{color:var(--muted);font-size:0.9rem}
+
+    .card{background:#fff;border:1px solid #eee;border-radius:12px;padding:12px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,0.04)}
+    .special-img{width:100%;height:200px;object-fit:cover;border-radius:8px;margin-bottom:8px}
+    h2{margin:6px 0}
+    .price{color:var(--green);font-weight:700}
+    .btn{display:inline-block;background:var(--accent);color:#fff;padding:10px 14px;border-radius:10px;border:none;font-weight:700;text-decoration:none}
+    .btn-green{background:var(--green)}
+
+    .chips{display:flex;gap:8px;overflow:auto;padding:8px 0 12px}
+    .chip{padding:8px 12px;border-radius:999px;border:1px solid #f0f0f0;background:#fff;white-space:nowrap}
+    .chip.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+    .items{display:grid;grid-template-columns:1fr;gap:10px}
+    .item{padding:10px;border-radius:10px;border:1px solid #f3f3f3;display:flex;justify-content:space-between;align-items:flex-start}
+    .item .left{flex:1;padding-right:8px}
+    .item h4{margin:0 0 6px 0}
+    .item p{margin:0;color:var(--muted)}
+
+    .voice{display:flex;align-items:center;gap:12px;justify-content:center;padding:18px}
+    .mic{width:72px;height:72px;border-radius:999px;background:linear-gradient(180deg,#fff, #f7f7f7);display:flex;align-items:center;justify-content:center;border:3px solid var(--accent);font-size:28px}
+    .recognized{min-height:48px;padding:8px;border-radius:8px;border:1px dashed #eee;margin-top:8px}
+
+    footer{padding:12px;text-align:center;color:var(--muted);font-size:0.9rem}
+
+    @media(min-width:720px){ .items{grid-template-columns:repeat(2,1fr)} }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <div class="logo">🍽️ El Sabor</div>
+        <div class="subtitle">Menú rápido para pedidos</div>
+      </div>
+    </header>
+
+    <!-- Especial -->
+    <section id="specialCard" class="card hidden">
+      <img id="specialImage" class="special-img hidden" alt="Especial" />
+      <h2 id="specialName">Especial del día</h2>
+      <p id="specialDesc"></p>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px">
+        <div class="price" id="specialPrice"></div>
+        <a id="orderSpecialBtn" class="btn btn-green" href="#">✅ Quiero el especial</a>
+      </div>
+    </section>
+
+    <!-- Chips categories -->
+    <div id="chips" class="chips card">
+      <!-- dinamico -->
+    </div>
+
+    <!-- Items list -->
+    <section id="itemsWrap" class="card">
+      <div id="items" class="items">Cargando...</div>
+    </section>
+
+    <!-- Voice order -->
+    <section class="card">
+      <h3>Pedido por voz</h3>
+      <div class="voice">
+        <div id="micBtn" class="mic" title="Toca para dictar">🎙️</div>
+      </div>
+      <div class="recognized" id="recognizedText">Pulsa el micrófono y habla...</div>
+      <div style="height:8px"></div>
+      <div style="display:flex;gap:8px;justify-content:center">
+        <button id="interpretBtn" class="btn">Interpretar pedido</button>
+        <button id="clearVoice" class="btn ghost" style="background:#eee;color:#111">Limpiar</button>
+      </div>
+
+      <div id="aiResult" class="hidden" style="margin-top:12px">
+        <h4>Resultado</h4>
+        <div id="parsedItems"></div>
+        <div style="margin-top:8px;font-weight:700">Total: <span id="parsedTotal">$0</span></div>
+        <div style="height:8px"></div>
+        <button id="sendParsed" class="btn btn-green">Confirmar y enviar por WhatsApp</button>
+      </div>
+    </section>
+
+    <footer>📱 <a id="waLink" href="#"></a></footer>
+  </div>
+
+  <script>
+    // Register SW
+    if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }
+
+    const waMeta = document.querySelector('meta[name="wa-number"]');
+    const waNumber = (waMeta && waMeta.content) ? waMeta.content.trim() : '';
+    const waDisplay = waNumber || '521234567890';
+    const waLink = document.getElementById('waLink'); waLink.textContent = waDisplay; waLink.href = `https://wa.me/${waDisplay}`;
+
+    // Elements
+    const specialCard = document.getElementById('specialCard');
+    const specialImage = document.getElementById('specialImage');
+    const specialName = document.getElementById('specialName');
+    const specialDesc = document.getElementById('specialDesc');
+    const specialPrice = document.getElementById('specialPrice');
+    const orderSpecialBtn = document.getElementById('orderSpecialBtn');
+
+    const chips = document.getElementById('chips');
+    const itemsEl = document.getElementById('items');
+
+    const micBtn = document.getElementById('micBtn');
+    const recognizedText = document.getElementById('recognizedText');
+    const interpretBtn = document.getElementById('interpretBtn');
+    const clearVoice = document.getElementById('clearVoice');
+    const aiResult = document.getElementById('aiResult');
+    const parsedItems = document.getElementById('parsedItems');
+    const parsedTotal = document.getElementById('parsedTotal');
+    const sendParsed = document.getElementById('sendParsed');
+
+    let menuData = null;
+    let currentCategory = null;
+
+    // Fetch menu and render
+    async function loadMenu(){
+      try{
+        const res = await fetch('/api/menu');
+        if(!res.ok) { itemsEl.textContent='No se pudo cargar el menú'; return; }
+        menuData = await res.json();
+        renderSpecial(menuData.special_today);
+        renderChips(menuData.categories || []);
+        if(menuData.categories && menuData.categories.length) selectCategory(menuData.categories[0].id);
+      } catch(e){ itemsEl.textContent='Error cargando menú'; }
+    }
+
+    function renderSpecial(sp){
+      if(!sp || !sp.name) { specialCard.classList.add('hidden'); return; }
+      specialCard.classList.remove('hidden');
+      specialName.textContent = sp.name || '';
+      specialDesc.textContent = sp.description || '';
+      specialPrice.textContent = '$' + (sp.price ?? 0);
+      if(sp.image){ specialImage.src = sp.image; specialImage.classList.remove('hidden'); } else { specialImage.classList.add('hidden'); }
+      orderSpecialBtn.href = waUrl(`Hola! Quiero ordenar: ${sp.name} - $${sp.price}. Por favor confirmen disponibilidad 🙏`);
+    }
+
+    function waUrl(text){ return `https://wa.me/${waDisplay}?text=` + encodeURIComponent(text); }
+
+    function renderChips(categories){
+      chips.innerHTML = '';
+      categories.forEach(cat=>{
+        const c = document.createElement('div'); c.className='chip'; c.textContent = cat.name; c.dataset.id = cat.id;
+        c.addEventListener('click', ()=> selectCategory(cat.id));
+        chips.appendChild(c);
+      });
+    }
+
+    function selectCategory(id){ currentCategory = id; document.querySelectorAll('.chip').forEach(ch=>ch.classList.toggle('active', ch.dataset.id===id));
+      const cat = (menuData.categories||[]).find(c=>c.id===id);
+      renderItems(cat ? cat.items||[] : []);
+    }
+
+    function renderItems(items){ itemsEl.innerHTML=''; if(!items.length){ itemsEl.textContent='No hay platillos en esta categoría'; return; }
+      items.forEach(it=>{
+        const div = document.createElement('div'); div.className='item';
+        const left = document.createElement('div'); left.className='left';
+        const h = document.createElement('h4'); h.textContent = it.name + ' — $' + it.price;
+        const p = document.createElement('p'); p.textContent = it.desc || '';
+        left.appendChild(h); left.appendChild(p);
+        const right = document.createElement('div');
+        const btn = document.createElement('a'); btn.className='btn'; btn.textContent='Pedir este'; btn.href = waUrl(`Hola! Me interesa ${it.name} ($${it.price}). ¿Está disponible?`);
+        right.appendChild(btn);
+        div.appendChild(left); div.appendChild(right); itemsEl.appendChild(div);
+      });
+    }
+
+    // Voice recognition
+    let recognition = null; let recognizing=false;
+    function initSpeech(){
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if(!SpeechRec) { micBtn.title='Reconocimiento no soportado en este navegador'; return; }
+      recognition = new SpeechRec(); recognition.lang='es-MX'; recognition.interimResults=true; recognition.continuous=true;
+      recognition.onstart = ()=>{ recognizing=true; micBtn.style.borderColor='var(--green)'; recognizedText.textContent='Escuchando...'; }
+      recognition.onend = ()=>{ recognizing=false; micBtn.style.borderColor='var(--accent)'; }
+      recognition.onresult = (e)=>{
+        let interim=''; let final='';
+        for(let i=e.resultIndex;i<e.results.length;i++){
+          if(e.results[i].isFinal) final += e.results[i][0].transcript + ' ';
+          else interim += e.results[i][0].transcript;
+        }
+        recognizedText.textContent = (final + interim).trim();
+      }
+    }
+
+    micBtn.addEventListener('click', ()=>{
+      if(!recognition) { showAlert('Reconocimiento de voz no disponible'); return; }
+      if(!recognizing) recognition.start(); else recognition.stop();
+    });
+
+    clearVoice.addEventListener('click', ()=>{ recognizedText.textContent=''; aiResult.classList.add('hidden'); });
+
+    interpretBtn.addEventListener('click', async ()=>{
+      const text = recognizedText.textContent.trim(); if(!text){ showAlert('No hay texto para interpretar'); return; }
+      try{
+        interpretBtn.disabled=true; interpretBtn.textContent='Interpretando...';
+        const res = await fetch('/api/ai/parse-order', { method:'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ text }) });
+        if(!res.ok){ showAlert('Error al interpretar el pedido'); interpretBtn.disabled=false; interpretBtn.textContent='Interpretar pedido'; return; }
+        const body = await res.json(); showParsed(body);
+      } catch(e){ showAlert('Error al interpretar'); }
+      finally{ interpretBtn.disabled=false; interpretBtn.textContent='Interpretar pedido'; }
+    });
+
+    function showParsed(body){ aiResult.classList.remove('hidden'); parsedItems.innerHTML=''; const items = body.items||[]; let total = body.total||0;
+      if(items.length===0){ parsedItems.textContent='No se detectaron items'; parsedTotal.textContent='$0'; return; }
+      items.forEach(it=>{
+        const d = document.createElement('div'); d.textContent = `${it.qty || 1} x ${it.name} — $${it.price} cada uno`;
+        parsedItems.appendChild(d);
+      });
+      parsedTotal.textContent = '$' + total;
+      sendParsed.onclick = ()=>{
+        const lines = items.map(i=>`${i.qty||1} x ${i.name} ($${i.price})`).join('\n');
+        const msg = `Hola! Quiero ordenar:\n${lines}\nTotal: $${total}\nPor favor confirmen disponibilidad.`;
+        window.location.href = waUrl(msg);
+      }
+    }
+
+    function showAlert(msg){ alert(msg); }
+
+    // Init
+    initSpeech(); loadMenu();
+  </script>
+</body>
+</html>

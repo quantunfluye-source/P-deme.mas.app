@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Admin - Menu Rápido</title>
+  <style>
+    :root{--accent:#f97316;--bg:#fff;--muted:#666}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial; background:var(--bg); color:#111}
+    .container{max-width:900px;margin:0 auto;padding:16px}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+    h1{font-size:1.2rem;margin:0;color:var(--accent)}
+    .card{background:#fff;border:1px solid #eee;border-radius:10px;padding:12px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,0.04)}
+    label{display:block;font-size:0.9rem;margin-bottom:6px;color:var(--muted)}
+    input[type=text], input[type=password], input[type=number], textarea, select{width:100%;padding:10px;border:1px solid #e6e6e6;border-radius:8px;font-size:1rem}
+    button{background:var(--accent);color:#fff;border:none;padding:10px 14px;border-radius:8px;font-weight:600;cursor:pointer}
+    button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+    .row{display:flex;gap:8px}
+    .col{flex:1}
+    .small{font-size:0.9rem}
+    .hidden{display:none}
+    .img-preview{max-width:100%;height:auto;border-radius:8px;border:1px solid #f0f0f0;margin-top:8px}
+    .cat{margin-bottom:8px}
+    .item{display:flex;align-items:flex-start;justify-content:space-between;padding:8px;border-radius:8px;border:1px solid #f3f3f3;margin-bottom:6px}
+    .item .meta{flex:1}
+    .item h4{margin:0 0 6px 0;font-size:1rem}
+    .item p{margin:0;color:var(--muted);font-size:0.9rem}
+    .actions{display:flex;gap:8px}
+    .topbar{display:flex;gap:8px;align-items:center}
+    .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;background:#111;color:#fff;padding:10px 14px;border-radius:8px;display:none}
+    /* modal */
+    .modal-back{position:fixed;inset:0;background:rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;padding:16px}
+    .modal{background:#fff;padding:16px;border-radius:12px;max-width:520px;width:100%}
+    @media(min-width:720px){h1{font-size:1.4rem}.row{gap:12px}.col-2{flex:0 0 48%}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Menu Rápido — Panel del dueño</h1>
+      <div class="topbar">
+        <div id="statusUser" class="small" style="color:var(--muted)"></div>
+        <button id="logoutBtn" class="ghost hidden">Salir</button>
+      </div>
+    </header>
+
+    <!-- Login -->
+    <div id="loginCard" class="card">
+      <h2 style="margin-top:0">Acceso</h2>
+      <p class="small">Introduce la contraseña del panel.</p>
+      <label>Contraseña</label>
+      <input id="passwordInput" type="password" placeholder="Contraseña" />
+      <div style="height:12px"></div>
+      <div class="row"><button id="loginBtn">Entrar</button></div>
+    </div>
+
+    <!-- Main Panel -->
+    <div id="mainPanel" class="hidden">
+
+      <!-- Sección A: Especial del día -->
+      <section class="card">
+        <h2>Especial del día</h2>
+        <label>Nombre</label>
+        <input id="specialName" type="text" />
+        <label>Descripción</label>
+        <textarea id="specialDesc" rows="3"></textarea>
+        <div class="row">
+          <div class="col">
+            <label>Precio</label>
+            <input id="specialPrice" type="number" min="0" />
+          </div>
+          <div class="col">
+            <label>Foto del especial</label>
+            <input id="specialFile" type="file" accept="image/*" />
+            <button id="uploadSpecialBtn" style="margin-top:8px">Subir foto</button>
+          </div>
+        </div>
+        <img id="specialPreview" class="img-preview hidden" alt="Preview especial" />
+        <div style="height:8px"></div>
+        <div class="row"><button id="saveSpecialBtn">Guardar especial</button></div>
+      </section>
+
+      <!-- Sección B: Imagen del menú completo -->
+      <section class="card">
+        <h2>Imagen del menú completo</h2>
+        <p class="small">Sube la foto de tu menú completo (la que mandas por WhatsApp)</p>
+        <div class="row">
+          <div class="col">
+            <input id="menuFile" type="file" accept="image/*" />
+            <button id="uploadMenuBtn" style="margin-top:8px">Subir imagen del menú</button>
+          </div>
+        </div>
+        <img id="menuPreview" class="img-preview hidden" alt="Preview menú" />
+      </section>
+
+      <!-- Sección C: Platillos por categoría -->
+      <section class="card" id="categoriesWrap">
+        <h2>Platillos por categoría</h2>
+        <div id="categoriesList">Cargando...</div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- Modal add/edit -->
+  <div id="modalBack" class="modal-back hidden">
+    <div class="modal">
+      <h3 id="modalTitle">Editar platillo</h3>
+      <label>Nombre</label>
+      <input id="modalName" type="text" />
+      <label>Descripción</label>
+      <input id="modalDesc" type="text" />
+      <label>Precio</label>
+      <input id="modalPrice" type="number" min="0" />
+      <div style="height:12px"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button id="modalCancel" class="ghost">Cancelar</button>
+        <button id="modalSave">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // Utilidades
+    const toastEl = document.getElementById('toast');
+    function showToast(msg, time=3000){ toastEl.textContent = msg; toastEl.style.display='block'; setTimeout(()=>toastEl.style.display='none', time); }
+
+    function getPass(){ return sessionStorage.getItem('adminPass') || ''; }
+    function setPass(p){ sessionStorage.setItem('adminPass', p); }
+    function clearPass(){ sessionStorage.removeItem('adminPass'); }
+
+    function authHeaders(){ const h = {'Content-Type':'application/json'}; const p=getPass(); if(p) h['X-Admin-Password']=p; return h; }
+
+    // Elements
+    const loginCard = document.getElementById('loginCard');
+    const mainPanel = document.getElementById('mainPanel');
+    const passwordInput = document.getElementById('passwordInput');
+    const loginBtn = document.getElementById('loginBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const statusUser = document.getElementById('statusUser');
+
+    // Special
+    const specialName = document.getElementById('specialName');
+    const specialDesc = document.getElementById('specialDesc');
+    const specialPrice = document.getElementById('specialPrice');
+    const specialFile = document.getElementById('specialFile');
+    const uploadSpecialBtn = document.getElementById('uploadSpecialBtn');
+    const saveSpecialBtn = document.getElementById('saveSpecialBtn');
+    const specialPreview = document.getElementById('specialPreview');
+
+    // Menu image
+    const menuFile = document.getElementById('menuFile');
+    const uploadMenuBtn = document.getElementById('uploadMenuBtn');
+    const menuPreview = document.getElementById('menuPreview');
+
+    // Categories
+    const categoriesList = document.getElementById('categoriesList');
+
+    // Modal
+    const modalBack = document.getElementById('modalBack');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalName = document.getElementById('modalName');
+    const modalDesc = document.getElementById('modalDesc');
+    const modalPrice = document.getElementById('modalPrice');
+    const modalCancel = document.getElementById('modalCancel');
+    const modalSave = document.getElementById('modalSave');
+
+    let currentEdit = null; // {categoryId, item}
+    let currentMenu = null;
+
+    // Login flow
+    function showPanel(){ loginCard.classList.add('hidden'); mainPanel.classList.remove('hidden'); logoutBtn.classList.remove('hidden'); statusUser.textContent='Conectado'}
+    function showLogin(){ loginCard.classList.remove('hidden'); mainPanel.classList.add('hidden'); logoutBtn.classList.add('hidden'); statusUser.textContent='' }
+
+    function verifyPassAndProceed(){ // quick test: call GET /api/menu with header; if 401 reject
+      const p = getPass();
+      if(!p) return Promise.reject('no-pass');
+      return fetch('/api/menu', {headers: {'X-Admin-Password': p}}).then(r=>{ if(r.status===401) throw 'unauthorized'; return r.json(); });
+    }
+
+    async function init(){
+      const saved = getPass();
+      if(saved){
+        try{ await verifyPassAndProceed(); showPanel(); await loadAll(); }
+        catch(e){ clearPass(); showLogin(); }
+      } else showLogin();
+    }
+
+    loginBtn.addEventListener('click', async ()=>{
+      const p = passwordInput.value.trim(); if(!p){ showToast('Introduce la contraseña'); return; }
+      setPass(p);
+      try{ await verifyPassAndProceed(); showToast('Acceso correcto'); showPanel(); await loadAll(); }
+      catch(e){ clearPass(); showToast('Contraseña incorrecta'); }
+    });
+
+    logoutBtn.addEventListener('click', ()=>{ clearPass(); showLogin(); showToast('Sesión cerrada'); });
+
+    // Load data
+    async function loadAll(){ await loadSpecial(); await loadMenu(); }
+
+    async function loadSpecial(){
+      try{
+        const res = await fetch('/api/menu/special');
+        if(!res.ok){ specialName.value=''; specialDesc.value=''; specialPrice.value=''; specialPreview.classList.add('hidden'); return; }
+        const sp = await res.json();
+        if(!sp){ specialName.value=''; specialDesc.value=''; specialPrice.value=''; specialPreview.classList.add('hidden'); return; }
+        specialName.value = sp.name || '';
+        specialDesc.value = sp.description || '';
+        specialPrice.value = sp.price ?? '';
+        if(sp.image){ specialPreview.src = sp.image; specialPreview.classList.remove('hidden'); } else { specialPreview.classList.add('hidden'); }
+      } catch(e){ showToast('No se pudo cargar el especial'); }
+    }
+
+    async function loadMenu(){
+      categoriesList.textContent='Cargando...';
+      try{
+        const res = await fetch('/api/menu');
+        if(!res.ok){ categoriesList.textContent='Error cargando menú'; return; }
+        currentMenu = await res.json();
+        renderCategories(currentMenu.categories || []);
+        // menu image preview: look for menu_image or menuImage
+        const menuImg = currentMenu.menu_image || currentMenu.menuImage || currentMenu.menuImageUrl || null;
+        if(menuImg){ menuPreview.src = menuImg; menuPreview.classList.remove('hidden'); } else { menuPreview.classList.add('hidden'); }
+      } catch(e){ categoriesList.textContent='Error cargando menú'; }
+    }
+
+    function renderCategories(categories){
+      categoriesList.innerHTML='';
+      if(!categories.length) { categoriesList.textContent='No hay categorías'; return; }
+      categories.forEach(cat=>{
+        const wrap = document.createElement('div'); wrap.className='cat card';
+        const h = document.createElement('h3'); h.textContent = cat.name; wrap.appendChild(h);
+        const addBtn = document.createElement('button'); addBtn.textContent='Agregar platillo'; addBtn.style.marginBottom='8px'; addBtn.addEventListener('click', ()=>openModal(null, cat.id));
+        wrap.appendChild(addBtn);
+        (cat.items||[]).forEach(it=>{
+          const div = document.createElement('div'); div.className='item';
+          const meta = document.createElement('div'); meta.className='meta';
+          const title = document.createElement('h4'); title.textContent = `${it.name} — $${it.price}`;
+          const desc = document.createElement('p'); desc.textContent = it.desc || '';
+          meta.appendChild(title); meta.appendChild(desc);
+          div.appendChild(meta);
+          const actions = document.createElement('div'); actions.className='actions';
+          const edit = document.createElement('button'); edit.textContent='Editar'; edit.className='ghost'; edit.addEventListener('click', ()=>openModal(it, cat.id));
+          const del = document.createElement('button'); del.textContent='Eliminar'; del.addEventListener('click', ()=>deleteItem(cat.id, it.id));
+          actions.appendChild(edit); actions.appendChild(del);
+          div.appendChild(actions);
+          wrap.appendChild(div);
+        });
+        categoriesList.appendChild(wrap);
+      });
+    }
+
+    // Modal methods
+    function openModal(item, categoryId){ currentEdit = {categoryId, item}; modalBack.classList.remove('hidden'); modalTitle.textContent = item ? 'Editar platillo' : 'Agregar platillo'; modalName.value = item?.name || ''; modalDesc.value = item?.desc || ''; modalPrice.value = item?.price || ''; }
+    modalCancel.addEventListener('click', ()=>{ modalBack.classList.add('hidden'); currentEdit=null; });
+    modalBack.addEventListener('click', (e)=>{ if(e.target===modalBack){ modalBack.classList.add('hidden'); currentEdit=null; } });
+
+    modalSave.addEventListener('click', async ()=>{
+      const name = modalName.value.trim(); const desc = modalDesc.value.trim(); const price = Number(modalPrice.value);
+      if(!name){ showToast('Nombre requerido'); return; }
+      const payload = { categoryId: currentEdit.categoryId, item: { name, desc, price } };
+      if(currentEdit.item && currentEdit.item.id) payload.item.id = currentEdit.item.id;
+      try{
+        const res = await fetch('/api/admin/item', { method:'POST', headers:authHeaders(), body: JSON.stringify(payload) });
+        if(!res.ok){ const jt = await res.json().catch(()=>null); throw jt?.error || 'error'; }
+        showToast('Platillo guardado'); modalBack.classList.add('hidden'); currentEdit=null; await loadMenu();
+      } catch(e){ showToast('No se pudo guardar: '+e); }
+    });
+
+    async function deleteItem(categoryId, itemId){ if(!confirm('Confirma eliminar este platillo?')) return; try{
+      const res = await fetch(`/api/admin/item/${encodeURIComponent(categoryId)}/${encodeURIComponent(itemId)}`, { method:'DELETE', headers: {'X-Admin-Password': getPass()} });
+      if(!res.ok){ const jt = await res.json().catch(()=>null); throw jt?.error || 'error'; }
+      showToast('Platillo eliminado'); await loadMenu();
+    } catch(e){ showToast('No se pudo eliminar: '+e); } }
+
+    // Save special
+    saveSpecialBtn.addEventListener('click', async ()=>{
+      const payload = { name: specialName.value.trim(), description: specialDesc.value.trim(), price: Number(specialPrice.value) };
+      try{
+        const res = await fetch('/api/admin/special', { method:'POST', headers: authHeaders(), body: JSON.stringify(payload) });
+        if(!res.ok){ const jt = await res.json().catch(()=>null); throw jt?.error || 'error'; }
+        const sp = await res.json();
+        showToast('Especial guardado'); specialPreview.classList.toggle('hidden', !sp.image); if(sp.image) specialPreview.src = sp.image;
+      } catch(e){ showToast('No se pudo guardar el especial: '+e); }
+    });
+
+    // Upload special image
+    uploadSpecialBtn.addEventListener('click', async ()=>{
+      const file = specialFile.files[0]; if(!file){ showToast('Selecciona una imagen'); return; }
+      const fd = new FormData(); fd.append('specialImage', file);
+      try{
+        const res = await fetch('/api/upload/special-image', { method:'POST', headers: {'X-Admin-Password': getPass()}, body: fd });
+        if(!res.ok){ const jt=await res.json().catch(()=>null); throw jt?.error||'error'; }
+        const sp = await res.json(); showToast('Imagen subida'); specialPreview.src = sp.image || sp.url || sp.path; specialPreview.classList.remove('hidden');
+      } catch(e){ showToast('No se pudo subir la imagen: '+e); }
+    });
+
+    // Upload menu image
+    uploadMenuBtn.addEventListener('click', async ()=>{
+      const file = menuFile.files[0]; if(!file){ showToast('Selecciona una imagen'); return; }
+      const fd = new FormData(); fd.append('menuImage', file);
+      try{
+        const res = await fetch('/api/upload/menu-image', { method:'POST', headers: {'X-Admin-Password': getPass()}, body: fd });
+        if(!res.ok){ const jt=await res.json().catch(()=>null); throw jt?.error||'error'; }
+        const body = await res.json(); showToast('Imagen del menú subida'); menuPreview.src = body.url || body.path || ''; menuPreview.classList.remove('hidden');
+        // Optional: try to save url into menu via admin/item? Not implemented server-side. Inform user to update menu if needed.
+      } catch(e){ showToast('No se pudo subir la imagen del menú: '+e); }
+    });
+
+    // Init
+    init();
+  </script>
+</body>
+</html>
